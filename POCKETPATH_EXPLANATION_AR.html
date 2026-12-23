@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="مراجعة وشرح عربي تفصيلي لكود PocketPath باستخدام PostgreSQL وPrisma وPERN.">
+  <title>شرح ومراجعة كود PocketPath</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #263248;
+      --muted: #64748b;
+      --line: #dce5f0;
+      --paper: #fff;
+      --backdrop: #f3f6fb;
+      --blue: #5266d8;
+      --blue-soft: #eef1ff;
+      --green: #14866d;
+      --green-soft: #e8f7f1;
+      --orange: #a85d18;
+      --orange-soft: #fff3e7;
+      --red: #a74242;
+      --red-soft: #fff0ef;
+      font-family: Tahoma, Arial, sans-serif;
+      color: var(--ink);
+      background: var(--backdrop);
+      line-height: 1.9;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    a { color: var(--blue); }
+    .hero {
+      padding: 48px 24px 42px;
+      color: #fff;
+      background: linear-gradient(135deg, #303f82, #566bd7);
+    }
+    .hero-inner, main, footer { width: min(100% - 32px, 1040px); margin-inline: auto; }
+    .eyebrow { color: #c9d2ff; font-size: 13px; font-weight: 700; }
+    h1, h2, h3, h4 { line-height: 1.5; }
+    h1 { margin: 8px 0; font-size: clamp(29px, 5vw, 44px); }
+    .hero p { max-width: 800px; margin: 8px 0 0; color: #e2e8ff; font-size: 16px; }
+    main { padding: 27px 0 56px; }
+    nav, section, .callout, .concept {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--paper);
+    }
+    nav { padding: 17px 22px; margin-bottom: 19px; }
+    nav strong { display: block; margin-bottom: 8px; }
+    nav ul { display: flex; flex-wrap: wrap; gap: 5px 22px; margin: 0; padding-inline-start: 20px; }
+    nav a { text-decoration: none; }
+    section { padding: 23px clamp(17px, 4vw, 32px); margin-top: 18px; }
+    h2 { margin: 0 0 11px; font-size: 23px; }
+    h3 { margin: 19px 0 7px; font-size: 18px; }
+    h4 { margin: 0 0 3px; font-size: 15px; }
+    p { margin: 8px 0; }
+    li { margin-block: 4px; }
+    .muted { color: var(--muted); }
+    .callout { padding: 13px 17px; margin-top: 13px; border-inline-start: 5px solid var(--blue); background: var(--blue-soft); }
+    .callout.green { border-inline-start-color: var(--green); background: var(--green-soft); }
+    .callout.orange { border-inline-start-color: var(--orange); background: var(--orange-soft); }
+    .callout.red { border-inline-start-color: var(--red); background: var(--red-soft); }
+    .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .concept { padding: 14px 16px; }
+    .concept h3 { margin: 0 0 4px; }
+    .explanation { padding: 16px 18px; margin: 13px 0; border: 1px solid var(--line); border-radius: 11px; background: #fff; }
+    .explanation > h3 { margin: 0 0 12px; color: #34446b; }
+    .review-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+    .review-point { padding: 10px 12px; border-radius: 8px; background: #f7f9fc; }
+    .review-point dt { color: var(--blue); font-weight: 700; }
+    .review-point dd { margin: 2px 0 0; }
+    .risk { border-inline-start: 3px solid #e8a34d; background: #fff8ed; }
+    .file-tree, pre, code { direction: ltr; text-align: left; }
+    .file-tree { overflow-x: auto; padding: 15px 19px; border-radius: 10px; color: #e7ecff; background: #202b45; font: 13px/1.8 Consolas, monospace; }
+    code { display: inline-block; padding: 1px 6px; border-radius: 5px; background: #eef1f7; color: #33415d; font: 13px Consolas, monospace; }
+    pre:not(.file-tree) { overflow-x: auto; padding: 13px 15px; border: 1px solid var(--line); border-radius: 9px; background: #f8faff; font: 13px/1.7 Consolas, monospace; }
+    table { width: 100%; margin-top: 12px; border-collapse: collapse; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: right; vertical-align: top; }
+    th { color: #3a4964; background: #f5f7fb; }
+    .flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; margin-top: 15px; }
+    .step { padding: 12px 9px; border: 1px solid var(--line); border-radius: 10px; background: #fff; text-align: center; font-size: 13px; }
+    .step strong { display: block; color: var(--blue); }
+    footer { padding: 0 0 30px; color: var(--muted); font-size: 13px; text-align: center; }
+    @media (max-width: 700px) {
+      .hero { padding: 36px 18px 30px; }
+      .cards, .review-grid, .flow { grid-template-columns: 1fr; }
+      nav ul { display: block; }
+      th, td { padding: 8px 6px; font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <div class="eyebrow">شرح ومراجعة كود — للمبتدئين</div>
+      <h1>مشروع PocketPath من أول نقرة لحد قاعدة البيانات</h1>
+      <p>هنقرأ المشروع كأننا في محاضرة: كل جزء مهم هنشرح دوره، ليه محتاجينه، ليه اخترنا الأسلوب ده، وإيه حدوده أو المخاطر اللي لازم مطور البرمجيات ياخد باله منها.</p>
+    </div>
+  </header>
+
+  <main>
+    <nav aria-label="محتويات الشرح">
+      <strong>محتويات الدليل</strong>
+      <ul>
+        <li><a href="#assumptions">السياق والافتراضات</a></li>
+        <li><a href="#architecture">الصورة الكبيرة</a></li>
+        <li><a href="#postgres">ليه PostgreSQL وPrisma؟</a></li>
+        <li><a href="#frontend">الواجهة الأمامية</a></li>
+        <li><a href="#backend">الخادم والبيانات</a></li>
+        <li><a href="#routes">المسارات بالتفصيل</a></li>
+        <li><a href="#security">الأمان والمخاطر</a></li>
+        <li><a href="#run">التشغيل</a></li>
+        <li><a href="#summary">الخلاصة التنفيذية</a></li>
+      </ul>
+    </nav>
+
+    <section id="assumptions">
+      <h2>١. سياق الشرح والافتراضات</h2>
+      <p>الشرح مبني على الملفات الموجودة حاليًا في المشروع: تطبيق React داخل <code>client</code> وخادم Node/Express داخل <code>server</code> وقاعدة PostgreSQL يتعامل معها الخادم باستخدام Prisma ORM. مش هشرح كل سطر شكلي مثل كل وسم HTML أو كل قاعدة لون في CSS؛ هنجمع السطور في بلوكات لها وظيفة واحدة.</p>
+      <div class="callout orange">
+        <strong>تغيير الـStack:</strong>
+        المشروع الآن يستخدم PostgreSQL بدل MongoDB، وPrisma بدل Mongoose. الاختصار الشائع للتركيبة دي هو PERN: PostgreSQL وExpress وReact وNode.js.
+      </div>
+      <p>مصطلحات أساسية: <strong>Frontend</strong> هو واجهة المتصفح، <strong>Backend</strong> هو منطق الخادم، و<code>API</code> هو العناوين والقواعد اللي بيتبادلوا من خلالها البيانات.</p>
+    </section>
+
+    <section id="architecture">
+      <h2>٢. الصورة الكبيرة: كل جزء بيكلم مين؟</h2>
+      <div class="cards">
+        <article class="concept"><h3>P — PostgreSQL</h3><p>يحفظ المستخدمين والتصنيفات والمعاملات في جداول مترابطة بقيود واضحة.</p></article>
+        <article class="concept"><h3>E — Express</h3><p>يستقبل طلبات HTTP، يطبق التحقق والصلاحيات، ويرجع JSON.</p></article>
+        <article class="concept"><h3>R — React</h3><p>يبني الصفحات من Components ويدير حالة الواجهة.</p></article>
+        <article class="concept"><h3>N — Node.js</h3><p>يشغل JavaScript على الخادم، ومن ضمنها Express وPrisma Client.</p></article>
+      </div>
+      <div class="flow" aria-label="تدفق الطلب">
+        <div class="step"><strong>١. المستخدم</strong>يملأ النموذج</div>
+        <div class="step"><strong>٢. React</strong>يبعت طلب API</div>
+        <div class="step"><strong>٣. Express</strong>يتحقق من الهوية والمدخلات</div>
+        <div class="step"><strong>٤. PostgreSQL</strong>يحفظ أو يقرأ البيانات</div>
+        <div class="step"><strong>٥. React</strong>يعرض الرد للمستخدم</div>
+      </div>
+      <div class="explanation">
+        <h3>إعداد Vite proxy</h3>
+        <dl class="review-grid">
+          <div class="review-point"><dt>ماذا يفعل؟</dt><dd>يمرر طلبات المتصفح التي تبدأ بـ<code>/api</code> إلى Express على <code>localhost:5000</code> وقت التطوير.</dd></div>
+          <div class="review-point"><dt>لازمته إيه؟</dt><dd>يخلي الواجهة والخادم يتواصلوا أثناء التطوير من غير ما نكتب عنوان الخادم في كل استدعاء.</dd></div>
+          <div class="review-point"><dt>ليه هنا؟</dt><dd>لأن Vite يشغل الواجهة على منفذ مختلف عن API؛ والـproxy يتعامل مع ذلك محليًا.</dd></div>
+          <div class="review-point risk"><dt>مخاطر/حدود</dt><dd>الـproxy إعداد تطوير فقط؛ في الإنتاج لازم <code>VITE_API_URL</code> يشير إلى عنوان الخادم الحقيقي مع إعداد CORS صحيح.</dd></div>
+        </dl>
+      </div>
+      <h3>خريطة المشروع</h3>
+      <pre class="file-tree">client/src/
+├── main.jsx
+├── App.jsx
+├── lib/            أدوات وثوابت مشتركة
+├── components/     أجزاء واجهة قابلة لإعادة الاستخدام
+└── pages/          صفحات التطبيق
+
+server/
+├── index.js        بدء الخادم
+├── src/
+│   ├── app.js      إعداد Express
+│   ├── config.js   إعدادات البيئة
+│   ├── database.js اتصال Prisma والبذور الافتراضية
+│   ├── middleware/ المصادقة ومعالجة الأخطاء
+│   ├── routes/     نقاط API
+│   └── utils/      أدوات التحقق والمساعدة
+└── prisma/
+    ├── schema.prisma مخطط الجداول والعلاقات
+    └── migrations/   تغييرات قاعدة البيانات</pre>
+    </section>
+
+    <section id="postgres">
+      <h2>٣. ليه PostgreSQL؟ وإيه دور Prisma؟</h2>
+      <div class="explanation">
+        <h3>قاعدة البيانات وطبقة التعامل معها</h3>
+        <dl class="review-grid">
+          <div class="review-point"><dt>ماذا تفعل PostgreSQL؟</dt><dd>تخزن البيانات في جداول؛ كل صف سجل، وكل عمود قيمة بنوع محدد. العلاقات والقيود جزء من تصميم قاعدة البيانات.</dd></div>
+          <div class="review-point"><dt>لازمتها</dt><dd>تحفظ الحسابات والتصنيفات والمعاملات، وتضمن عدم الإشارة إلى مستخدم أو تصنيف غير موجود عبر المفاتيح الأجنبية.</dd></div>
+          <div class="review-point"><dt>ماذا يفعل Prisma؟</dt><dd>هو ORM: يعرّف شكل الجداول في <code>schema.prisma</code> ويولد Prisma Client لاستعلام قاعدة البيانات بكود JavaScript منظّم.</dd></div>
+          <div class="review-point"><dt>ليه مناسب هنا؟</dt><dd>بيانات PocketPath مترابطة وفيها حسابات ومعاملات وتقارير مالية؛ PostgreSQL يعطي قيودًا وعلاقات وتجميعات قوية، وPrisma يقلل SQL المتكرر ويضيف عميلًا واضحًا للمطور.</dd></div>
+        </dl>
+      </div>
+      <h3>الجداول والعلاقات</h3>
+      <ul>
+        <li>جدول <code>users</code>: الاسم، البريد الفريد، تجزئة كلمة المرور، ونسخة JWT.</li>
+        <li>جدول <code>categories</code>: الاسم ونوعه، و<code>userId</code> يكون فارغًا للتصنيف الافتراضي أو يحدد صاحبه للتصنيف الشخصي.</li>
+        <li>جدول <code>transactions</code>: المستخدم والتصنيف كمفاتيح أجنبية، مع النوع والمبلغ والتاريخ والوصف.</li>
+      </ul>
+      <p>لما نطلب معاملة مع <code>include: { category: true }</code>، Prisma يجلب بيانات التصنيف المرتبط. ومجلد <code>prisma/migrations</code> يسجل تغييرات بنية الجداول بحيث تتطبق بطريقة قابلة للتكرار.</p>
+      <div class="callout orange">
+        <strong>البيانات القديمة:</strong>
+        تغيير محرك قاعدة البيانات لا ينقل سجلات MongoDB القديمة تلقائيًا. الكود الجديد ينشئ بنية PostgreSQL جديدة، والبيانات القديمة تبقى في مكانها؛ لو فيها سجلات مهمة نحتاج مهمة ترحيل منفصلة ومتحققًا منها قبل إيقاف قاعدة Mongo.
+      </div>
+      <h3>المقايضات والحدود</h3>
+      <table>
+        <thead><tr><th>الاختيار</th><th>المكسب</th><th>المقايضة</th></tr></thead>
+        <tbody>
+          <tr><td>PostgreSQL</td><td>علاقات ومفاتيح أجنبية وقيود قوية، وتجميعات SQL ممتازة للتقارير.</td><td>يحتاج تشغيل خادم قاعدة بيانات وإدارة migrations بدل مرونة قاعدة مستندية بلا مخطط ثابت.</td></tr>
+          <tr><td>Prisma</td><td>عميل واضح، مخطط مركزي، وعلاقات قابلة للاستعمال من JavaScript.</td><td>طبقة ORM إضافية؛ بعض الاستعلامات التجميعية المتخصصة ما زالت تحتاج SQL صريحًا.</td></tr>
+        </tbody>
+      </table>
+      <div class="callout red">
+        <strong>مراجعة Senior مهمة:</strong>
+        قاعدة البيانات تخزن المبلغ كـ<code>DECIMAL(14,2)</code> عبر Prisma Decimal، وده يحافظ على دقة السنتات. عند إرسال الرد للواجهة نحوله إلى JavaScript Number للتوافق مع الواجهة الحالية؛ للحسابات المالية الحرجة، الأفضل إبقاء Decimal أو التعامل بوحدات نقدية صحيحة حتى آخر خطوة.
+      </div>
+      <p><strong>الخلاصة:</strong> PostgreSQL هو محرك تخزين البيانات، وPrisma هو طبقة كود تسهّل الوصول إليه وتطبيق migrations. هما أداتان مختلفتان تكمل إحداهما الأخرى.</p>
+    </section>
+
+    <section id="frontend">
+      <h2>٤. الواجهة الأمامية: React من نقطة البداية للصفحات</h2>
+
+      <article class="explanation">
+        <h3><code>main.jsx</code> — تشغيل React</h3>
+        <dl class="review-grid">
+          <div class="review-point"><dt>ماذا يفعل؟</dt><dd>يستورد CSS، ينشئ React Root داخل عنصر الصفحة <code>#root</code>، ثم يعرض <code>App</code>.</dd></div>
+          <div class="review-point"><dt>لازمته إيه؟</dt><dd>من غير نقطة دخول تربط JavaScript بصفحة HTML، لن يظهر التطبيق في المتصفح.</dd></div>
+          <div class="review-point"><dt>ليه استخدمناها؟</dt><dd><code>createRoot</code> هي طريقة React الحديثة للتركيب، و<code>StrictMode</code> يساعد في اكتشاف أنماط مشكلة أثناء التطوير.</dd></div>
+          <div class="review-point risk"><dt>ملاحظات</dt><dd>StrictMode قد يعيد تشغيل بعض Effects مرتين في وضع التطوير لكشف مشاكلها؛ ده لا يعني عادةً أن الإنتاج ينفذها مرتين.</dd></div>
+        </dl>
+      </article>
+
+      <article class="explanation">
+        <h3><code>App.jsx</code> — منسق حالة التطبيق</h3>
+        <p>هذا المكون يربط الصفحات ببيانات API، ويتابع حالة تسجيل الدخول والنماذج والتحميل.</p>
+        <dl class="review-grid">
+          <div class="review-point"><dt>حالة React</dt><dd><code>useState</code> تحفظ token والمستخدم والصفحة والبيانات والفلاتر والنافذة والخطأ والتحميل. تغيّر الحالة يطلب من React تحديث الواجهة.</dd></div>
+          <div class="review-point"><dt><code>getStoredUser</code></dt><dd>يحاول قراءة بيانات المستخدم من localStorage. معالجة JSON الفاسد تمنع تعطل الواجهة عند وجود قيمة غير صالحة.</dd></div>
+          <div class="review-point"><dt><code>loadDashboardAndCategories</code></dt><dd>يحمل لوحة التحكم والتصنيفات بالتوازي بواسطة <code>Promise.all</code> ثم يحفظ الردين في الحالة.</dd></div>
+          <div class="review-point"><dt><code>loadTransactions</code></dt><dd>يبني query string من الفلاتر ويرسل الطلب، ثم يضع قائمة النتائج في حالة React.</dd></div>
+          <div class="review-point"><dt>أثر <code>useEffect</code></dt><dd>عند توفر token، يحمل البيانات. متغير <code>active</code> يمنع تحديث الحالة بعد فك تركيب المكون.</dd></div>
+          <div class="review-point"><dt><code>refreshData</code></dt><dd>يعيد تحميل لوحة التحكم والتصنيفات والمعاملات بعد الحفظ أو الحذف، حتى تبقى الأرقام متوافقة.</dd></div>
+          <div class="review-point"><dt><code>handleAuth</code></dt><dd>يستقبل token وبيانات المستخدم من شاشة الدخول ويحفظهما في state وlocalStorage.</dd></div>
+          <div class="review-point risk"><dt><code>logout</code></dt><dd>يرسل طلب خروج ثم يحذف القيم المحلية. حاليًا خطأ طلب الخروج يُتجاهل؛ لو الشبكة مقطوعة، الواجهة تخرج لكن إبطال token على الخادم قد لا يحدث.</dd></div>
+          <div class="review-point"><dt><code>saveTransaction</code></dt><dd>يختار POST للإضافة أو PATCH للتعديل، ثم يحدّث البيانات ويعرض رسالة نجاح.</dd></div>
+          <div class="review-point"><dt><code>deleteTransaction</code></dt><dd>يطلب تأكيدًا من المستخدم، ثم يحذف العملية ويرجع يحمّل الملخص والقائمة.</dd></div>
+          <div class="review-point"><dt><code>saveCategory</code></dt><dd>يرسل التصنيف الجديد إلى الخادم ثم يحدّث بيانات لوحة التحكم والتصنيفات.</dd></div>
+          <div class="review-point"><dt>الفلاتر والتنقل</dt><dd><code>applyFilters</code> يرسل الفلاتر، و<code>clearFilters</code> يمسحها، و<code>showTransactions</code> يفتح صفحة السجل ويحمل القائمة.</dd></div>
+          <div class="review-point"><dt>تركيب الصفحة</dt><dd>لو مفيش token يظهر <code>AuthScreen</code>. بعد الدخول يتم اختيار صفحة Dashboard أو Transactions أو Categories وتمرير البيانات والدوال كـprops.</dd></div>
+          <div class="review-point risk"><dt>مخاطر/تحسينات</dt><dd>المكون ما زال مسؤولًا عن مهام كثيرة نسبيًا. مع نمو التطبيق يمكن نقل جلب البيانات إلى custom hooks أو state manager. التعامل مع أخطاء logout ومع رسائل نجاح الحفظ ثم فشل إعادة التحميل يحتاج تمييزًا أوضح.</dd></div>
+        </dl>
+      </article>
+
+      <article class="explanation">
+        <h3><code>lib/api.js</code> و<code>lib/constants.js</code></h3>
+        <dl class="review-grid">
+          <div class="review-point"><dt><code>request</code> — ماذا تفعل؟</dt><dd>تجمع تفاصيل fetch: عنوان API، JSON headers، وBearer token، ثم تحلل الرد وترمي Error للرد الفاشل.</dd></div>
+          <div class="review-point"><dt>لازمتها</dt><dd>تمنع تكرار نفس منطق الشبكة في كل مكون، وتوحّد طريقة ظهور أخطاء الخادم.</dd></div>
+          <div class="review-point"><dt>سبب الأسلوب</dt><dd>دالة صغيرة مشتركة كافية لحجم التطبيق الحالي، بدون إضافة مكتبة مثل Axios.</dd></div>
+          <div class="review-point risk"><dt>ملاحظات</dt><dd>يتم عرض أخطاء الشبكة برسالة توجيهية عند 502/503. وتخزين token في localStorage أسهل للتعلم، لكنه مكشوف لأي JavaScript خبيث يعمل ضمن الصفحة؛ في الإنتاج تُدرس Cookies من نوع HttpOnly وSecure وSameSite مع حماية CSRF مناسبة.</dd></div>
+          <div class="review-point"><dt><code>constants.js</code></dt><dd>يجمع التصنيفات الافتراضية وتنسيق العملة وعناصر التنقل في مكان واحد بدل تكرارها.</dd></div>
+          <div class="review-point risk"><dt>اختيار العملة</dt><dd>التنسيق مضبوط حاليًا على USD. إذا المنتج لمصر مثلًا، يلزم قرار واضح للعملة وتغيير إعداد العرض والتخزين، وليس مجرد رمز شكلي.</dd></div>
+        </dl>
+      </article>
+
+      <article class="explanation">
+        <h3>المكونات المشتركة والنماذج</h3>
+        <dl class="review-grid">
+          <div class="review-point"><dt><code>AuthScreen</code></dt><dd>يجمع وضع الدخول والتسجيل في شاشة واحدة. <code>mode</code> يحدد الحقول والمسار، و<code>busy/error</code> يوضحان الانتظار والفشل.</dd></div>
+          <div class="review-point"><dt><code>TransactionForm</code></dt><dd><code>getInitialForm</code> يجهز القيم الافتراضية أو قيم المعاملة للتعديل. تغيير النوع يختار تصنيفًا مطابقًا، والتحويل إلى Number يحصل قبل الإرسال.</dd></div>
+          <div class="review-point"><dt><code>CategoryForm</code></dt><dd>يجمع اسم التصنيف ونوعه ويرسلهم إلى الأب. الخادم يعيد التحقق؛ تحقق HTML في المتصفح ليس بديلًا للتحقق الخلفي.</dd></div>
+          <div class="review-point"><dt><code>TransactionTable</code></dt><dd>يعرض صفوف السجل. <code>getCategoryName</code> يتعامل مع التصنيف سواء رجع كمستند populated أو كمعرّف، و<code>EmptyTransactions</code> يعرض حالة الفراغ.</dd></div>
+          <div class="review-point"><dt><code>MonthlyChart</code></dt><dd>يحول ملخص الشهور إلى أعمدة دخل ومصروف، ويستخدم <code>useMemo</code> لتجنب إعادة تجهيز البيانات دون تغيير الملخص.</dd></div>
+          <div class="review-point risk"><dt><code>MetricCard</code> و<code>Icon</code></dt><dd>مكونات عرض بسيطة. أزرار dots في بطاقة الأرقام شكلية حاليًا وليست قائمة تفاعلية؛ الـIcon يختار SVG من قاموس أسماء.</dd></div>
+          <div class="review-point"><dt><code>AppShell</code></dt><dd>يوفر القائمة الجانبية والشريط العلوي والرسائل. <code>Sidebar</code> و<code>Topbar</code> أجزاء داخلية، وحالة <code>mobileOpen</code> تتحكم في قائمة الموبايل.</dd></div>
+          <div class="review-point risk"><dt>تحسين الوصول</dt><dd>النوافذ تستخدم <code>role=dialog</code>، لكن تحسينًا إضافيًا هو حبس التركيز داخل النافذة، دعم Escape، وإرجاع التركيز لزر الفتح بعد الإغلاق.</dd></div>
+        </dl>
+      </article>
+
+      <article class="explanation">
+        <h3>صفحات React</h3>
+        <dl class="review-grid">
+          <div class="review-point"><dt><code>DashboardPage</code></dt><dd>يركب بطاقات الدخل والمصروفات والرصيد والرسم وآخر خمس معاملات. <code>BalancePanel</code> و<code>PageHeading</code> أجزاء داخلية للتقسيم الواضح.</dd></div>
+          <div class="review-point"><dt><code>TransactionsPage</code></dt><dd>يجمع فلاتر التاريخ والنوع والتصنيف، ثم يحسب إجماليات النتائج المعروضة. الدوال الصغيرة تفصل عنوان الصفحة والفلاتر والملخص.</dd></div>
+          <div class="review-point"><dt><code>CategoriesPage</code></dt><dd>يعرض التصنيفات في مجموعتين حسب نوعها، ويبين إن كان التصنيف افتراضيًا أو مخصصًا للمستخدم.</dd></div>
+          <div class="review-point risk"><dt>أثر على الأداء</dt><dd>القائمة ترجع كل المعاملات المطابقة من الخادم بلا pagination حاليًا. مناسب لمشروع تعليمي صغير؛ مع بيانات كثيرة يلزم limit/cursor pagination، وإلا يزيد حجم الرد ووقت العرض.</dd></div>
+        </dl>
+      </article>
+    </section>
+
+    <section id="backend">
+      <h2>٥. الخادم: الإعداد، الاتصال، الموديلات</h2>
+
+      <article class="explanation">
+        <h3><code>server/index.js</code> و<code>database.js</code></h3>
+        <dl class="review-grid">
+          <div class="review-point"><dt>ماذا يفعلان؟</dt><dd>نقطة البداية تنتظر اتصال PostgreSQL، ثم تنشئ التصنيفات الافتراضية لو لم تكن موجودة، وبعدها تبدأ الاستماع على المنفذ.</dd></div>
+          <div class="review-point"><dt>لازمتهما</dt><dd>لا يبدأ الخادم في استقبال طلبات تعتمد على قاعدة بيانات قبل نجاح الاتصال بها.</dd></div>
+          <div class="review-point"><dt>سبب الاختيار</dt><dd>فصل تشغيل التطبيق عن تفاصيل الاتصال والبذور الافتراضية يسهل فهم كل مسؤولية.</dd></div>
+          <div class="review-point risk"><dt>ملاحظات</dt><dd>التشغيل يعتمد على توفر PostgreSQL وتطبيق migrations. اتصال Prisma يُنشأ مرة ويستخدمه التطبيق. يفضل إضافة إغلاق منظم لـPrisma Client عند إنهاء العملية.</dd></div>
+        </dl>
+      </article>
+
+      <article class="explanation">
+        <h3><code>config.js</code></h3>
+        <dl class="review-grid">
+          <div class="review-point"><dt>ماذا يفعل؟</dt><dd>يقرأ <code>PORT</code> و<code>JWT_SECRET</code> و<code>DATABASE_URL</code> من البيئة ويتأكد من وجود قيم أساسية وصلاحية المنفذ.</dd></div>
+          <div class="review-point"><dt>لازمته</dt><dd>يفشل مبكرًا برسالة واضحة بدل أن يبدأ التطبيق بإعداد ناقص ويعطي أخطاء غامضة بعدين.</dd></div>
+          <div class="review-point"><dt>لماذا البيئة؟</dt><dd>الإعدادات تختلف بين جهاز المطور والإنتاج. ملف <code>.env</code> المحلي لا ينبغي أن يرفع للمستودع، أما <code>.env.example</code> فيحتوي أسماء الإعدادات وقيمًا آمنة فقط.</dd></div>
+          <div class="review-point risk"><dt>ملاحظات أمان</dt><dd>المفتاح يجب أن يكون عشوائيًا وسريًا وقويًا. شرط الطول وحده لا يثبت أن المفتاح عشوائي؛ لذلك التوليد الآمن وحمايته أهم.</dd></div>
+        </dl>
+      </article>
+
+      <article class="explanation">
+        <h3><code>app.js</code> و<code>prisma/schema.prisma</code></h3>
+        <dl class="review-grid">
+          <div class="review-point"><dt>إعداد Express</dt><dd><code>helmet</code> يضيف ترويسات أمان، و<code>cors</code> يحدد أصل الواجهة المسموح، و<code>express.json</code> يحلل أجسام JSON مع حد حجم 20KB.</dd></div>
+          <div class="review-point"><dt>ربط المسارات</dt><dd>كل Router يُركب تحت بادئة ثابتة مثل <code>/api/auth</code> و<code>/api/transactions</code>. معالج الأخطاء يركب في النهاية ليلتقط أخطاء المسارات.</dd></div>
+          <div class="review-point"><dt>مخطط User</dt><dd>يحدد الاسم والبريد الفريد و<code>passwordHash</code> و<code>tokenVersion</code> ووقت الإنشاء، ويربط المستخدم بمعاملاته وتصنيفاته.</dd></div>
+          <div class="review-point"><dt>مخطط Category</dt><dd>يحدد الاسم و<code>nameKey</code> والنوع والمالك الاختياري. <code>userId: null</code> يعني تصنيفًا عامًا، وقيمة المستخدم تعني تصنيفًا خاصًا.</dd></div>
+          <div class="review-point"><dt>مخطط Transaction</dt><dd>يحدد المالك والتصنيف كمفاتيح أجنبية، والنوع والمبلغ <code>Decimal(14,2)</code> والتاريخ والوصف. الـindexes تخدم استعلامات المستخدم والتاريخ.</dd></div>
+          <div class="review-point risk"><dt>حدود الـORM</dt><dd>Prisma يولد Client من المخطط، لكنه لا يغني عن فحص أن التصنيف عام أو تابع للمستخدم الحالي. قاعدة البيانات تضمن وجود المراجع، والخادم يضمن صلاحية استخدامها لهذا المستخدم.</dd></div>
+        </dl>
+      </article>
+    </section>
+
+    <section id="routes">
+      <h2>٦. الـMiddleware والـUtilities والمسارات</h2>
+
+      <article class="explanation">
+        <h3><code>asyncRoute</code> و<code>httpError</code> و<code>errorHandler</code></h3>
+        <dl class="review-grid">
+          <div class="review-point"><dt><code>asyncRoute</code></dt><dd>يلف المعالجات غير المتزامنة ويحول أي Promise مرفوضة إلى <code>next(error)</code>.</dd></div>
+          <div class="review-point"><dt><code>httpError</code></dt><dd>ينشئ Error ويحمل معه HTTP status وmessage؛ بدل تكرار شكل الخطأ في كل route.</dd></div>
+          <div class="review-point"><dt><code>errorHandler</code></dt><dd>يرجع 409 لأخطاء Prisma من نوع تكرار المفتاح، و400 لبعض أخطاء القيود والبيانات، ويرجع رسالة عامة لأخطاء 500 مع تسجيل التفاصيل في الخادم.</dd></div>
+          <div class="review-point risk"><dt>Trade-off</dt><dd>غلاف async ما زال مفيدًا لتوحيد النمط، رغم أن Express 5 يمرر أخطاء Promise تلقائيًا في حالات كثيرة. الرسائل العامة تحمي التفاصيل لكنها تتطلب Logging ومراقبة جيدة للخادم.</dd></div>
+        </dl>
+      </article>
+
+      <article class="explanation">
+        <h3><code>authenticate</code> — بوابة المسارات الخاصة</h3>
+        <dl class="review-grid">
+          <div class="review-point"><dt>ماذا يفعل؟</dt><dd>يقرأ Bearer token، يتحقق من التوقيع والصلاحية، يقرأ المستخدم، ويقارن نسخة token المخزنة بنسخة المستخدم.</dd></div>
+          <div class="review-point"><dt>لازمته</dt><dd>يحمي البيانات الخاصة، ويضع المستخدم الموثق في <code>req.user</code> ليستعمله المسار اللاحق.</dd></div>
+          <div class="review-point"><dt>لماذا JWT؟</dt><dd>الواجهة والخادم منفصلان ويتبادلان JSON. JWT طريقة بسيطة لحمل إثبات الدخول في كل طلب. <code>tokenVersion</code> يضيف إمكانية إبطال الرموز بعد logout.</dd></div>
+          <div class="review-point risk"><dt>ملاحظات</dt><dd>كل طلب خاص يجري استعلام مستخدم إلى PostgreSQL للتحقق من النسخة، وهذا يضيف قراءة لكنه يجعل الإبطال ممكنًا. JWT وحده لا يلغي الحاجة لفحص الملكية داخل الاستعلامات.</dd></div>
+        </dl>
+      </article>
+
+      <article class="explanation">
+        <h3>مسارات الحساب: <code>routes/auth.js</code></h3>
+        <dl class="review-grid">
+          <div class="review-point"><dt><code>createToken</code></dt><dd>يوقع JWT يحتوي معرّف المستخدم ونسخة الرمز ويحدد عمرًا قدره سبعة أيام.</dd></div>
+          <div class="review-point"><dt><code>serializeUser</code></dt><dd>يرجع الحقول العامة فقط. فصلها يمنع إرسال <code>passwordHash</code> بالخطأ.</dd></div>
+          <div class="review-point"><dt><code>POST /register</code></dt><dd>يتحقق من الاسم والبريد وكلمة المرور، يوحد البريد إلى lowercase، يعمل bcrypt hash، ينشئ المستخدم، ثم يرجع token وبيانات عامة.</dd></div>
+          <div class="review-point"><dt><code>POST /login</code></dt><dd>يقرأ المستخدم بواسطة البريد الفريد، ويقارن كلمة المرور بـ<code>passwordHash</code> باستخدام bcrypt، ثم يرجع token.</dd></div>
+          <div class="review-point"><dt><code>POST /logout</code></dt><dd>يزيد <code>tokenVersion</code> في سجل المستخدم، فيرفض Middleware أي token قديم.</dd></div>
+          <div class="review-point risk"><dt>ملاحظات</dt><dd>Regex البريد تحقق مبدئي وليس فحصًا كاملًا لصلاحية البريد. يلزم أيضًا Rate limiting لمسارات login/register، وسياسة كلمة مرور مناسبة، ومنع brute force في النشر العام.</dd></div>
+        </dl>
+      </article>
+
+      <article class="explanation">
+        <h3>مسارات التصنيفات: <code>routes/categories.js</code></h3>
+        <dl class="review-grid">
+          <div class="review-point"><dt><code>GET /categories</code></dt><dd>يستخدم Prisma لجلب التصنيفات الافتراضية وتصنيفات المستخدم الحالي فقط، ويرجع معرّف كل صف بصيغة <code>_id</code> المتوقعة من الواجهة.</dd></div>
+          <div class="review-point"><dt><code>POST /categories</code></dt><dd>يتحقق من الاسم والنوع، يحول الاسم إلى <code>nameKey</code> موحد للحروف للمقارنة، ثم ينشئ التصنيف بمالك مأخوذ من <code>req.user</code>.</dd></div>
+          <div class="review-point risk"><dt>ملاحظة فنية</dt><dd>قاعدة البيانات تفرض uniqueness على التصنيفات الشخصية عبر <code>userId + nameKey + type</code>. الفحص في الخادم يعطي رسالة واضحة، والقيد يمنع التكرار حتى لو وصل طلبان متزامنان.</dd></div>
+        </dl>
+      </article>
+
+      <article class="explanation">
+        <h3>مسارات المعاملات: <code>routes/transactions.js</code></h3>
+        <dl class="review-grid">
+          <div class="review-point"><dt><code>findAvailableCategory</code></dt><dd>يتأكد أن UUID صحيح وأن التصنيف عام أو مملوك للمستخدم الحالي.</dd></div>
+          <div class="review-point"><dt><code>GET /transactions</code></dt><dd>يبني شروط Prisma مقيدة بالمستخدم والفلاتر، ثم يرجع النتائج مرتبة من الأحدث مع <code>include</code> لبيانات التصنيف.</dd></div>
+          <div class="review-point"><dt><code>POST /transactions</code></dt><dd>يتحقق من المدخلات، يطابق نوع العملية بنوع التصنيف، يأخذ المالك من token، يحفظ التاريخ والوصف، ثم يرجع المستند.</dd></div>
+          <div class="review-point"><dt><code>PATCH /:id</code></dt><dd>يبحث عن العملية باستخدام ID و<code>userId</code> معًا، يرفض الحقول غير المسموحة، يدمج التغييرات مع القديم، يعيد التحقق ثم يحفظ.</dd></div>
+          <div class="review-point"><dt><code>DELETE /:id</code></dt><dd>يحذف فقط سجلًا يطابق ID والمالك. لو لا يوجد، يرجع 404.</dd></div>
+          <div class="review-point risk"><dt>لماذا هذا الفحص مهم؟</dt><dd>هو دفاع أساسي ضد IDOR: تغيير المستخدم رقم المعاملة في الطلب لا يجب أن يكشف أو يعدل سجل شخص آخر.</dd></div>
+          <div class="review-point risk"><dt>تحسين أداء</dt><dd>القائمة غير محددة بصفحات، لذلك تنمو الاستجابة مع الوقت. أضف pagination وفهرسًا مناسبًا للترتيب والفلاتر قبل استخدام بيانات كبيرة.</dd></div>
+        </dl>
+      </article>
+
+      <article class="explanation">
+        <h3>مسار لوحة التحكم: <code>routes/dashboard.js</code></h3>
+        <dl class="review-grid">
+          <div class="review-point"><dt>ماذا يفعل؟</dt><dd>يستخدم ثلاث قراءات بالتوازي: تجميع الدخل والمصروفات، أحدث خمس معاملات، وتجميع النتائج حسب الشهر والنوع.</dd></div>
+          <div class="review-point"><dt>لازمته</dt><dd>يرجع بيانات الصفحة في طلب واحد بدل ما الواجهة تعمل طلبًا منفصلًا لكل بطاقة أو رسم.</dd></div>
+          <div class="review-point"><dt>سبب الاختيار</dt><dd>Prisma <code>groupBy</code> يحسب المجاميع حسب النوع، واستعلام SQL parameterized يجمع حسب الشهر لأن هذا التجميع الزمني ليس مباشرًا في Prisma Client. <code>Promise.all</code> يشغل القراءات المستقلة معًا.</dd></div>
+          <div class="review-point risk"><dt>مخاطر</dt><dd>كل التجميعات تقيدها بـ<code>userId</code>، وده مهم للخصوصية. مع ملايين السجلات تحتاج فهارس ومراقبة explain plans وربما cache أو ملخصات شهرية.</dd></div>
+        </dl>
+      </article>
+
+      <article class="explanation">
+        <h3>دوال التاريخ والتحقق: <code>utils/dates.js</code> و<code>utils/transactions.js</code></h3>
+        <dl class="review-grid">
+          <div class="review-point"><dt><code>parseDate</code></dt><dd>يقبل صيغة YYYY-MM-DD فقط، ويتأكد أن التاريخ حقيقي ثم يحوله إلى UTC Date؛ ده يمنع تواريخ مثل 31 فبراير.</dd></div>
+          <div class="review-point"><dt><code>validateTransactionInput</code></dt><dd>يفحص أن النوع INCOME أو EXPENSE، والمبلغ رقم موجب finite، والتاريخ صحيح، والوصف نص محدود الطول.</dd></div>
+          <div class="review-point"><dt><code>buildTransactionQuery</code></dt><dd>يبني شرط Prisma من مالك العملية وفلاتر البداية والنهاية والنوع والتصنيف، ويرفض الفلاتر غير الصالحة.</dd></div>
+          <div class="review-point risk"><dt>السبب والمخاطر</dt><dd>تجميع التحقق والاستعلام يبقي قواعد الأعمال في مكان واحد. يجب استمرار مراجعة حدود التاريخ والمنطقة الزمنية، خصوصًا عند توسع التطبيق لبلدان وعملات مختلفة.</dd></div>
+        </dl>
+      </article>
+    </section>
+
+    <section id="security">
+      <h2>٧. الأمان: اللي معمول واللي يستحق تحسين</h2>
+      <table>
+        <thead><tr><th>الموضوع</th><th>المطبق</th><th>ملاحظة مراجعة</th></tr></thead>
+        <tbody>
+          <tr><td>كلمات المرور</td><td>bcrypt مع cost factor 12، والـhash مخفي افتراضيًا.</td><td>جيد للتخزين؛ لا تسجل كلمات المرور أو hashes في logs.</td></tr>
+          <tr><td>المصادقة</td><td>JWT موقع، ونسخة الرمز تتغير عند تسجيل الخروج.</td><td>احمِ سر JWT، وحدد آلية تدويره، وفكر في cookies آمنة للإنتاج.</td></tr>
+          <tr><td>ملكية البيانات</td><td>استعلامات المعاملات والتصنيفات الخاصة تستخدم المستخدم الموثق.</td><td>كل route جديد يجب أن يطبق الفكرة نفسها على الخادم.</td></tr>
+          <tr><td>المدخلات</td><td>فحوصات للنوع والمبلغ والطول والتاريخ وUUID.</td><td>أضف اختبارات وحدود طلبات ومعدل محاولات للمسارات العامة.</td></tr>
+          <tr><td>الأخطاء</td><td>العميل يحصل على رسالة عامة في 500 والتفاصيل تسجل على الخادم.</td><td>استخدم Logging منظمًا ومراقبة، ولا ترجع stack trace للمتصفح.</td></tr>
+          <tr><td>المال</td><td>المبلغ محفوظ كـDecimal(14,2) في PostgreSQL.</td><td>الرد للواجهة يتحول إلى Number؛ الحسابات الدقيقة يفضل أن تبقى Decimal أو بوحدات نقدية صحيحة.</td></tr>
+        </tbody>
+      </table>
+      <div class="callout red">
+        <strong>أولوية تحسين لتطبيق مالي:</strong>
+        الحفاظ على دقة Decimal خلال الحسابات الحساسة، Pagination للسجل، Rate limiting للمصادقة، وإبطال token بطريقة لا تعتمد على تجاهل فشل طلب logout في الواجهة.
+      </div>
+    </section>
+
+    <section id="run">
+      <h2>٨. تشغيل المشروع وقراءة رسائل الحالة</h2>
+      <p>شغل PostgreSQL وأنشئ قاعدة باسم <code>pocketpath</code>، ثم ضع رابط الاتصال وكلمة المرور في <code>DATABASE_URL</code> داخل <code>server/.env</code>. لا تضع أسرارًا حقيقية في ملف المثال أو في Git.</p>
+      <h3>نافذة Terminal أولى — الخادم</h3>
+      <pre>cd .\server
+npm install
+npm run db:migrate
+npm run dev</pre>
+      <p>الأمر <code>db:migrate</code> يطبق migrations ويولد Prisma Client. انتظر رسالة <code>PocketPath API listening on port 5000</code>. لو لم تظهر، اقرأ أول خطأ في الطرفية؛ غالبًا بيانات الاتصال أو قاعدة PostgreSQL غير جاهزة.</p>
+      <h3>نافذة Terminal ثانية — الواجهة</h3>
+      <pre>cd .\client
+npm install
+npm run dev</pre>
+      <p>افتح رابط Vite. لاختبار الخادم مباشرة افتح <code>http://localhost:5000/api/health</code>؛ المتوقع <code>{"status":"ok"}</code>. ولو health يعمل لكن المتصفح يعرض 502، راجع Vite proxy والمنفذ.</p>
+    </section>
+
+    <section id="summary">
+      <h2>٩. الملخص التنفيذي — TL;DR</h2>
+      <p><code>main.jsx</code> يشغل React. <code>App.jsx</code> يدير حالة المستخدم والبيانات والتنقل، والصفحات والمكونات تعرض النماذج والجداول والملخصات. <code>lib/api.js</code> يرسل طلبات JSON إلى الخادم.</p>
+      <p>على الجانب الآخر، <code>server/index.js</code> يتصل بـPostgreSQL عبر Prisma ويبدأ Express. المسارات تنفذ الحسابات والتصنيفات والمعاملات، وMiddleware يتحقق من JWT، و<code>schema.prisma</code> يحدد الجداول والعلاقات. كل المعاملات الخاصة تُربط بالمستخدم الموثق.</p>
+      <p><strong>اخترنا PostgreSQL لأن بيانات التطبيق مترابطة ومالية؛ Prisma يوفر وصولًا منظمًا ومخططًا ومigrations. التحقق من ملكية التصنيف يظل مسؤولية الخادم حتى مع وجود Foreign Keys.</strong></p>
+    </section>
+  </main>
+
+  <footer>
+    دليل تعليمي ومراجعة للكود الحالي — ابدأ بتتبع طلب تسجيل الدخول أو إضافة معاملة، ثم ارجع لكل ملف مشارك في الرحلة.
+  </footer>
+</body>
+</html>

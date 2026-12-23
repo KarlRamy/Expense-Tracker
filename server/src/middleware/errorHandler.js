@@ -1,11 +1,9 @@
-import mongoose from 'mongoose'
-
 export function errorHandler(error, _req, res, _next) {
-  if (error?.code === 11000) {
+  if (error?.code === 'P2002') {
     return res.status(409).json({ message: 'That email or category already exists.' })
   }
 
-  if (error instanceof mongoose.Error.ValidationError || error instanceof mongoose.Error.CastError) {
+  if (['P2000', 'P2003', 'P2023', '22P02', '23503', '23514'].includes(error?.code)) {
     return res.status(400).json({ message: 'Some of the submitted information is invalid.' })
   }
 

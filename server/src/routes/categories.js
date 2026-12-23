@@ -1,21 +1,23 @@
 import express from 'express'
-import { Category } from '../models.js'
+import { prisma } from '../database.js'
 import { transactionTypes } from '../constants.js'
 import { authenticate } from '../middleware/authenticate.js'
 import { asyncRoute, httpError } from '../utils/http.js'
 
 const router = express.Router()
 
-function escapeRegex(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
 router.get('/', authenticate, asyncRoute(async (req, res) => {
-  const categories = await Category.find({
-    $or: [{ userId: null }, { userId: req.user._id }],
-  }).sort({ userId: 1, type: 1, name: 1 }).lean()
+  const categories = await prisma.category.findMany({
+    where: { OR: [{ userId: null }, { userId: req.user.id }] },
+    orderBy: [{ userId: 'asc' }, { type: 'asc' }, { name: 'asc' }],
+  })
 
-  res.json(categories.map(({ _id, name, type, userId }) => ({ _id, name, type, userId })))
+  res.json(categories.map(({ id, name, type, userId }) => ({
+    _id: id,
+    name,
+    type,
+    userId,
+  })))
 }))
 
 router.post('/', authenticate, asyncRoute(async (req, res) => {
@@ -28,21 +30,29 @@ router.post('/', authenticate, asyncRoute(async (req, res) => {
   }
 
   const normalizedName = name.trim()
-  const duplicate = await Category.exists({
-    userId: req.user._id,
-    name: { $regex: `^${escapeRegex(normalizedName)}$`, $options: 'i' },
-    type,
+  const nameKey = normalizedName.toLowerCase()
+  const duplicate = await prisma.category.findFirst({
+    where: { userId: req.user.id, nameKey, type },
+    select: { id: true },
   })
   if (duplicate) {
     throw httpError(409, 'You already have a category with this name and type.')
   }
 
-  const category = await Category.create({
-    userId: req.user._id,
-    name: normalizedName,
-    type,
+  const category = await prisma.category.create({
+    data: {
+      userId: req.user.id,
+      name: normalizedName,
+      nameKey,
+      type,
+    },
   })
-  res.status(201).json(category)
+  res.status(201).json({
+    _id: category.id,
+    name: category.name,
+    type: category.type,
+    userId: category.userId,
+  })
 }))
 
 export default router

@@ -1,7 +1,8 @@
 import jwt from 'jsonwebtoken'
 import { config } from '../config.js'
-import { User } from '../models.js'
+import { prisma } from '../database.js'
 import { asyncRoute, httpError } from '../utils/http.js'
+import { isValidId } from '../utils/ids.js'
 
 export const authenticate = asyncRoute(async (req, _res, next) => {
   const authorization = req.get('authorization') || ''
@@ -16,11 +17,14 @@ export const authenticate = asyncRoute(async (req, _res, next) => {
     throw httpError(401, 'Invalid or expired token.')
   }
 
-  if (typeof claims === 'string' || !claims.sub || !Number.isInteger(claims.version)) {
+  if (typeof claims === 'string' || !isValidId(claims.sub) || !Number.isInteger(claims.version)) {
     throw httpError(401, 'Invalid or expired token.')
   }
 
-  const user = await User.findById(claims.sub)
+  const user = await prisma.user.findUnique({
+    where: { id: claims.sub },
+    select: { id: true, name: true, email: true, tokenVersion: true },
+  })
   if (!user || user.tokenVersion !== claims.version) {
     throw httpError(401, 'Invalid or expired token.')
   }

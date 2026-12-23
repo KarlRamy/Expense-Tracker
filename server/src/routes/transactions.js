@@ -1,62 +1,71 @@
 import express from 'express'
-import mongoose from 'mongoose'
-import { Category, Transaction } from '../models.js'
+import { prisma } from '../database.js'
 import { authenticate } from '../middleware/authenticate.js'
 import { asyncRoute, httpError } from '../utils/http.js'
 import { parseDate } from '../utils/dates.js'
-import { buildTransactionQuery, validateTransactionInput } from '../utils/transactions.js'
+import {
+  buildTransactionQuery,
+  serializeTransaction,
+  validateTransactionInput,
+} from '../utils/transactions.js'
+import { isValidId } from '../utils/ids.js'
 
 const router = express.Router()
 
 async function findAvailableCategory(categoryId, userId) {
-  if (!mongoose.isValidObjectId(categoryId)) {
+  if (!isValidId(categoryId)) {
     throw httpError(400, 'Choose a valid category.')
   }
 
-  const category = await Category.findOne({
-    _id: categoryId,
-    $or: [{ userId: null }, { userId }],
+  const category = await prisma.category.findFirst({
+    where: {
+      id: categoryId,
+      OR: [{ userId: null }, { userId }],
+    },
   })
   if (!category) throw httpError(400, 'That category is not available to your account.')
   return category
 }
 
 router.get('/', authenticate, asyncRoute(async (req, res) => {
-  const query = buildTransactionQuery(req.user._id, req.query)
-  const transactions = await Transaction.find(query)
-    .populate('categoryId', 'name type')
-    .sort({ transactionDate: -1, createdAt: -1 })
-    .lean()
+  const transactions = await prisma.transaction.findMany({
+    where: buildTransactionQuery(req.user.id, req.query),
+    include: { category: true },
+    orderBy: [{ transactionDate: 'desc' }, { createdAt: 'desc' }],
+  })
 
-  res.json({ transactions })
+  res.json({ transactions: transactions.map(serializeTransaction) })
 }))
 
 router.post('/', authenticate, asyncRoute(async (req, res) => {
   const { type, amount, categoryId, transactionDate, description = '' } = req.body
   validateTransactionInput(req.body)
 
-  const category = await findAvailableCategory(categoryId, req.user._id)
+  const category = await findAvailableCategory(categoryId, req.user.id)
   if (category.type !== type) {
     throw httpError(400, 'Choose a category that matches the transaction type.')
   }
 
-  const transaction = await Transaction.create({
-    userId: req.user._id,
-    categoryId: category._id,
-    type,
-    amount,
-    transactionDate: parseDate(transactionDate),
-    description: description.trim(),
+  const transaction = await prisma.transaction.create({
+    data: {
+      userId: req.user.id,
+      categoryId: category.id,
+      type,
+      amount,
+      transactionDate: parseDate(transactionDate),
+      description: description.trim(),
+    },
+    include: { category: true },
   })
-  await transaction.populate('categoryId', 'name type')
 
-  res.status(201).json(transaction)
+  res.status(201).json(serializeTransaction(transaction))
 }))
 
 router.patch('/:id', authenticate, asyncRoute(async (req, res) => {
-  const transaction = await Transaction.findOne({
-    _id: req.params.id,
-    userId: req.user._id,
+  if (!isValidId(req.params.id)) throw httpError(400, 'Transaction ID is invalid.')
+
+  const transaction = await prisma.transaction.findFirst({
+    where: { id: req.params.id, userId: req.user.id },
   })
   if (!transaction) throw httpError(404, 'Transaction not found.')
 
@@ -65,32 +74,35 @@ router.patch('/:id', authenticate, asyncRoute(async (req, res) => {
     throw httpError(400, 'Request contains an unsupported field.')
   }
 
-  const changes = { ...transaction.toObject(), ...req.body }
+  const changes = { ...transaction, amount: Number(transaction.amount), ...req.body }
   validateTransactionInput(changes)
 
   const categoryId = req.body.categoryId || transaction.categoryId
-  const category = await findAvailableCategory(categoryId, req.user._id)
+  const category = await findAvailableCategory(categoryId, req.user.id)
   if (category.type !== changes.type) {
     throw httpError(400, 'Choose a category that matches the transaction type.')
   }
 
-  for (const field of allowedFields) {
-    if (Object.hasOwn(req.body, field)) {
-      transaction[field] = field === 'categoryId' ? category._id : req.body[field]
-    }
-  }
-
-  await transaction.save()
-  await transaction.populate('categoryId', 'name type')
-  res.json(transaction)
+  const updated = await prisma.transaction.update({
+    where: { id: transaction.id },
+    data: {
+      type: changes.type,
+      amount: changes.amount,
+      categoryId: category.id,
+      transactionDate: parseDate(changes.transactionDate),
+      description: changes.description.trim(),
+    },
+    include: { category: true },
+  })
+  res.json(serializeTransaction(updated))
 }))
 
 router.delete('/:id', authenticate, asyncRoute(async (req, res) => {
-  const deleted = await Transaction.findOneAndDelete({
-    _id: req.params.id,
-    userId: req.user._id,
+  if (!isValidId(req.params.id)) throw httpError(400, 'Transaction ID is invalid.')
+  const deleted = await prisma.transaction.deleteMany({
+    where: { id: req.params.id, userId: req.user.id },
   })
-  if (!deleted) throw httpError(404, 'Transaction not found.')
+  if (!deleted.count) throw httpError(404, 'Transaction not found.')
 
   res.status(204).end()
 }))

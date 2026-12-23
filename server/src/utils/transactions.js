@@ -1,14 +1,41 @@
-import mongoose from 'mongoose'
 import { transactionTypes } from '../constants.js'
 import { parseDate, isValidTransactionDate } from './dates.js'
 import { httpError } from './http.js'
+import { isValidId } from './ids.js'
+
+export function serializeTransaction(transaction) {
+  return {
+    _id: transaction.id,
+    userId: transaction.userId,
+    categoryId: transaction.category
+      ? {
+          _id: transaction.category.id,
+          name: transaction.category.name,
+          type: transaction.category.type,
+        }
+      : transaction.categoryId,
+    type: transaction.type,
+    amount: Number(transaction.amount),
+    transactionDate: transaction.transactionDate.toISOString().slice(0, 10),
+    description: transaction.description,
+    createdAt: transaction.createdAt,
+    updatedAt: transaction.updatedAt,
+  }
+}
 
 export function validateTransactionInput({ type, amount, transactionDate, description }) {
   if (!transactionTypes.includes(type)) {
     throw httpError(400, 'Choose income or expense.')
   }
-  if (typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0) {
-    throw httpError(400, 'Amount must be greater than zero.')
+  const amountInCents = amount * 100
+  if (
+    typeof amount !== 'number'
+    || !Number.isFinite(amount)
+    || amount <= 0
+    || !Number.isSafeInteger(Math.round(amountInCents))
+    || Math.abs(amountInCents - Math.round(amountInCents)) > 1e-8
+  ) {
+    throw httpError(400, 'Amount must be greater than zero and have at most two decimal places.')
   }
   if (!isValidTransactionDate(transactionDate)) {
     throw httpError(400, 'Enter a valid transaction date.')
@@ -19,39 +46,34 @@ export function validateTransactionInput({ type, amount, transactionDate, descri
 }
 
 export function buildTransactionQuery(userId, filters) {
-  const query = { userId }
+  const where = { userId }
   const { startDate, endDate, type, category } = filters
 
-  if (startDate || endDate) {
-    const dateQuery = {}
-
-    if (startDate) {
-      dateQuery.$gte = parseDate(startDate)
-      if (!dateQuery.$gte) throw httpError(400, 'Start date is invalid.')
+  const parsedStart = startDate ? parseDate(startDate) : null
+  const parsedEnd = endDate ? parseDate(endDate) : null
+  if (startDate && !parsedStart) throw httpError(400, 'Start date is invalid.')
+  if (endDate && !parsedEnd) throw httpError(400, 'End date is invalid.')
+  if (parsedStart && parsedEnd && parsedStart > parsedEnd) {
+    throw httpError(400, 'Start date must be on or before end date.')
+  }
+  if (parsedStart || parsedEnd) {
+    where.transactionDate = {
+      ...(parsedStart ? { gte: parsedStart } : {}),
+      ...(parsedEnd ? { lte: parsedEnd } : {}),
     }
-
-    if (endDate) {
-      dateQuery.$lte = parseDate(endDate)
-      if (!dateQuery.$lte) throw httpError(400, 'End date is invalid.')
-      dateQuery.$lte.setUTCHours(23, 59, 59, 999)
-    }
-
-    if (dateQuery.$gte && dateQuery.$lte && dateQuery.$gte > dateQuery.$lte) {
-      throw httpError(400, 'Start date must be on or before end date.')
-    }
-
-    query.transactionDate = dateQuery
   }
 
   if (type) {
     if (!transactionTypes.includes(type)) throw httpError(400, 'Transaction type is invalid.')
-    query.type = type
+    where.type = type
   }
 
   if (category) {
-    if (!mongoose.isValidObjectId(category)) throw httpError(400, 'Category is invalid.')
-    query.categoryId = category
+    if (!isValidId(category)) {
+      throw httpError(400, 'Category is invalid.')
+    }
+    where.categoryId = category
   }
 
-  return query
+  return where
 }

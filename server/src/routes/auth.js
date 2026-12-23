@@ -1,8 +1,9 @@
 import bcrypt from 'bcryptjs'
+import { randomUUID } from 'node:crypto'
 import express from 'express'
 import jwt from 'jsonwebtoken'
 import { config } from '../config.js'
-import { User } from '../models.js'
+import { prisma } from '../database.js'
 import { authenticate } from '../middleware/authenticate.js'
 import { asyncRoute, httpError } from '../utils/http.js'
 
@@ -35,14 +36,17 @@ router.post('/register', asyncRoute(async (req, res) => {
   }
 
   const normalizedEmail = email.trim().toLowerCase()
-  if (await User.exists({ email: normalizedEmail })) {
+  if (await prisma.user.findUnique({ where: { email: normalizedEmail }, select: { id: true } })) {
     throw httpError(409, 'An account with this email already exists.')
   }
 
-  const user = await User.create({
-    name: name.trim(),
-    email: normalizedEmail,
-    passwordHash: await bcrypt.hash(password, 12),
+  const user = await prisma.user.create({
+    data: {
+      id: randomUUID(),
+      name: name.trim(),
+      email: normalizedEmail,
+      passwordHash: await bcrypt.hash(password, 12),
+    },
   })
 
   res.status(201).json({ token: createToken(user), user: serializeUser(user) })
@@ -54,7 +58,9 @@ router.post('/login', asyncRoute(async (req, res) => {
     throw httpError(400, 'Enter your email and password.')
   }
 
-  const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+passwordHash')
+  const user = await prisma.user.findUnique({
+    where: { email: email.trim().toLowerCase() },
+  })
   if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
     throw httpError(401, 'Email or password is incorrect.')
   }
@@ -63,8 +69,10 @@ router.post('/login', asyncRoute(async (req, res) => {
 }))
 
 router.post('/logout', authenticate, asyncRoute(async (req, res) => {
-  req.user.tokenVersion += 1
-  await req.user.save()
+  await prisma.user.update({
+    where: { id: req.user.id },
+    data: { tokenVersion: { increment: 1 } },
+  })
   res.json({ message: 'Signed out.' })
 }))
 
